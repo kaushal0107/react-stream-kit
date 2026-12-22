@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+.turbo/
+.DS_Store
+*.log
+.env*
+!.env.example
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
