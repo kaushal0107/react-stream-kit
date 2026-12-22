@@ -1,10 +1,29 @@
-import { useCallback, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import type { StreamManager, StreamSnapshot } from 'react-stream-kit';
 import { useStreamManager } from './context';
 
-interface Cache<T> {
-  snapshot: StreamSnapshot;
-  selection: T;
+/**
+ * Build memoised snapshot readers: the previous selection is returned while the
+ * snapshot is unchanged, or while `isEqual` says the new selection is the same.
+ */
+function createSelectionReaders<T>(
+  store: StreamManager,
+  key: string,
+  selector: (snapshot: StreamSnapshot) => T,
+  isEqual: (a: T, b: T) => boolean,
+): readonly [() => T, () => T] {
+  let memo: { snapshot: StreamSnapshot; selection: T } | null = null;
+  const select = (snapshot: StreamSnapshot): T => {
+    if (memo?.snapshot === snapshot) return memo.selection;
+    const next = selector(snapshot);
+    if (memo && isEqual(memo.selection, next)) {
+      memo = { snapshot, selection: memo.selection };
+      return memo.selection;
+    }
+    memo = { snapshot, selection: next };
+    return next;
+  };
+  return [() => select(store.getSnapshot(key)), () => select(store.getServerSnapshot(key))];
 }
 
 /**
@@ -12,6 +31,8 @@ interface Cache<T> {
  * changes. Ideal for sidebars and badges that show status but not text:
  *
  *   const status = useStreamSelector(id, (s) => s.status);
+ *
+ * Return primitives, or pass `isEqual` when the selector builds objects.
  */
 export function useStreamSelector<T>(
   key: string,
@@ -22,37 +43,14 @@ export function useStreamSelector<T>(
   const contextManager = useStreamManager();
   const store = manager ?? contextManager;
 
-  const selectorRef = useRef(selector);
-  const isEqualRef = useRef(isEqual);
-  selectorRef.current = selector;
-  isEqualRef.current = isEqual;
-  const cacheRef = useRef<Cache<T> | null>(null);
-
   const subscribe = useCallback(
     (onChange: () => void) => store.subscribe(key, onChange),
     [store, key],
   );
-
-  const select = useCallback(
-    (snapshot: StreamSnapshot): T => {
-      const cache = cacheRef.current;
-      if (cache?.snapshot === snapshot) return cache.selection;
-      const next = selectorRef.current(snapshot);
-      if (cache && cache.snapshot.key === key && isEqualRef.current(cache.selection, next)) {
-        cacheRef.current = { snapshot, selection: cache.selection };
-        return cache.selection;
-      }
-      cacheRef.current = { snapshot, selection: next };
-      return next;
-    },
-    [key],
+  const [getSelection, getServerSelection] = useMemo(
+    () => createSelectionReaders(store, key, selector, isEqual),
+    [store, key, selector, isEqual],
   );
 
-  const getSnapshot = useCallback(() => select(store.getSnapshot(key)), [select, store, key]);
-  const getServerSnapshot = useCallback(
-    () => selectorRef.current(store.getServerSnapshot(key)),
-    [store, key],
-  );
-
-  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  return useSyncExternalStore(subscribe, getSelection, getServerSelection);
 }
