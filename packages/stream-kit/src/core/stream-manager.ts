@@ -74,6 +74,8 @@ interface Entry {
 }
 
 const MAX_REORDER_BUFFER = 256;
+/** Idle snapshots are cached (for referential stability) in a bounded LRU. */
+const MAX_IDLE_SNAPSHOTS = 512;
 const SEQUENCE_ID = /^\d+$/;
 
 function idleSnapshot(key: string): StreamSnapshot {
@@ -104,6 +106,7 @@ function noop(): void {
  */
 export class StreamManager {
   private readonly entries = new Map<string, Entry>();
+  /** Bounded so server rendering of many keys cannot grow memory without limit. */
   private readonly idle = new Map<string, StreamSnapshot>();
   private readonly emitter = new Emitter<StreamManagerEvents>();
   private readonly queue: Entry[] = [];
@@ -139,17 +142,13 @@ export class StreamManager {
 
   /** Current snapshot for `key`. Referentially stable until the stream changes. */
   getSnapshot(key: string): StreamSnapshot {
-    const entry = this.entries.get(key);
-    if (entry) return entry.snapshot;
-    let snapshot = this.idle.get(key);
-    if (!snapshot) {
-      snapshot = idleSnapshot(key);
-      this.idle.set(key, snapshot);
-    }
-    return snapshot;
+    return this.entries.get(key)?.snapshot ?? this.getIdle(key);
   }
 
-  /** Snapshot to use while server rendering: always idle, never shared state. */
+  /**
+   * Snapshot to use while server rendering: always idle, never live state.
+   * Served from the bounded idle cache, so it never adds per-key entries.
+   */
   getServerSnapshot(key: string): StreamSnapshot {
     return this.getIdle(key);
   }
@@ -316,9 +315,16 @@ export class StreamManager {
 
   private getIdle(key: string): StreamSnapshot {
     let snapshot = this.idle.get(key);
-    if (!snapshot) {
+    if (snapshot) {
+      // Refresh recency.
+      this.idle.delete(key);
+    } else {
       snapshot = idleSnapshot(key);
-      this.idle.set(key, snapshot);
+    }
+    this.idle.set(key, snapshot);
+    if (this.idle.size > MAX_IDLE_SNAPSHOTS) {
+      const oldest = this.idle.keys().next().value;
+      if (oldest !== undefined) this.idle.delete(oldest);
     }
     return snapshot;
   }

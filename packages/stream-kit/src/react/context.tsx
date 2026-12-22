@@ -6,10 +6,14 @@ const StreamManagerContext = createContext<StreamManager | null>(null);
 let defaultManager: StreamManager | null = null;
 
 /**
- * Lazily created manager used when no `StreamProvider` is mounted. Only
- * created on first use, and never during server rendering of snapshots.
+ * Lazily created manager used when no `StreamProvider` is mounted.
+ *
+ * On the server a module-level singleton would be shared by every request,
+ * so each call gets a throwaway manager instead. Server renders only ever
+ * read idle snapshots, so nothing is lost.
  */
 export function getDefaultStreamManager(): StreamManager {
+  if (typeof window === 'undefined') return new StreamManager();
   defaultManager ??= new StreamManager();
   return defaultManager;
 }
