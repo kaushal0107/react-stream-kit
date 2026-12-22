@@ -33,6 +33,9 @@ export function createMockStream(options: MockStreamOptions): ReadableStream<Uin
   const dropAt = drop && lastEventId === null ? Math.floor(tokens.length * 0.4) : -1;
   const random = createRandom(`${prompt}:${String(start)}`);
 
+  let cancelled = false;
+  const stopped = () => cancelled || signal.aborted;
+
   return new ReadableStream<Uint8Array>({
     async start(controller) {
       const send = (chunk: string) => {
@@ -40,21 +43,20 @@ export function createMockStream(options: MockStreamOptions): ReadableStream<Uin
       };
       try {
         if (start === 0 && delayMs > 0) await sleep(250 + random() * 250); // time to first token
-        for (let i = start; i < tokens.length; i++) {
-          if (signal.aborted) return;
-          if (i === dropAt) {
-            // Hang up without a `done` event: to the client this is a dropped connection.
-            controller.close();
-            return;
-          }
+        for (let i = start; i < tokens.length && !stopped(); i++) {
+          if (i === dropAt) break; // hang up without `done`: the client sees a dropped connection
           send(formatEvent({ id: String(i), event: 'token', data: tokens[i] ?? '' }));
           if (delayMs > 0) await sleep(delayMs * (0.5 + random()));
         }
-        if (!signal.aborted) send(formatEvent({ event: 'done', data: '' }));
+        if (cancelled) return;
+        if (!stopped() && dropAt === -1) send(formatEvent({ event: 'done', data: '' }));
         controller.close();
       } catch {
         // The client went away mid-write; nothing left to do.
       }
+    },
+    cancel() {
+      cancelled = true;
     },
   });
 }
