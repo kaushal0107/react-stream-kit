@@ -403,15 +403,27 @@ export class StreamManager {
         if (!this.isCurrent(entry, run)) return;
         const error = toStreamError(caught);
         if (progressed) attempt = 0;
-        if (!this.retry || !error.retryable || attempt >= this.retry.maxRetries) {
+        if (
+          !this.retry ||
+          !error.retryable ||
+          attempt >= this.retry.maxRetries ||
+          entry.snapshot.reconnects >= this.retry.maxReconnects
+        ) {
           this.fail(entry, run, error);
           return;
         }
         attempt++;
+        // A server `retry:` hint may slow reconnects down, never speed them up.
         const policy =
           run.serverRetryMs === undefined
             ? this.retry
-            : { ...this.retry, initialDelayMs: run.serverRetryMs };
+            : {
+                ...this.retry,
+                initialDelayMs: Math.min(
+                  this.retry.maxDelayMs,
+                  Math.max(this.retry.initialDelayMs, run.serverRetryMs),
+                ),
+              };
         const delayMs = computeBackoffDelay(attempt, policy, this.random);
         this.commit(entry, {
           status: 'reconnecting',
@@ -488,9 +500,12 @@ export class StreamManager {
 
         switch (action.type) {
           case 'token':
-            onProgress();
-            this.markStreaming(entry);
-            this.receiveToken(entry, action.text, message.id ?? null);
+            // Replayed duplicates do not count as progress, so a server that
+            // keeps resending old events cannot reset the retry budget.
+            if (this.receiveToken(entry, action.text, message.id ?? null)) {
+              onProgress();
+              this.markStreaming(entry);
+            }
             break;
           case 'done':
             return 'done';
@@ -565,29 +580,32 @@ export class StreamManager {
   // Internals: tokens, ordering and batching
   // ---------------------------------------------------------------------------
 
-  private receiveToken(entry: Entry, text: string, id: string | null): void {
+  /** Returns true when the token was applied or newly buffered (i.e. real progress). */
+  private receiveToken(entry: Entry, text: string, id: string | null): boolean {
     const seq =
       this.ordering === 'sequence' && id !== null && SEQUENCE_ID.test(id) ? Number(id) : null;
 
     if (seq === null) {
       if (id !== null) entry.lastEventId = id;
       this.append(entry, text, id);
-      return;
+      return true;
     }
 
-    if (entry.lastSeq !== null && seq <= entry.lastSeq) return; // replayed duplicate
+    if (entry.lastSeq !== null && seq <= entry.lastSeq) return false; // replayed duplicate
 
     if (entry.lastSeq === null || seq === entry.lastSeq + 1) {
       entry.lastSeq = seq;
       entry.lastEventId = id;
       this.append(entry, text, id);
       this.drainReorderBuffer(entry);
-      return;
+      return true;
     }
 
     // Arrived early: hold it until the gap before it is filled.
+    if (entry.reorder.has(seq)) return false;
     entry.reorder.set(seq, text);
     if (entry.reorder.size > MAX_REORDER_BUFFER) this.flushReorderBuffer(entry);
+    return true;
   }
 
   private drainReorderBuffer(entry: Entry): void {

@@ -6,6 +6,11 @@ export interface RetryOptions {
   factor: number;
   /** Fraction (0..1) of each delay that is randomised to avoid reconnect storms. */
   jitter: number;
+  /**
+   * Hard cap on reconnects over the whole life of one run, regardless of
+   * progress, so a flapping or hostile server cannot keep a stream alive forever.
+   */
+  maxReconnects: number;
 }
 
 export const DEFAULT_RETRY_OPTIONS: Readonly<RetryOptions> = Object.freeze({
@@ -14,6 +19,7 @@ export const DEFAULT_RETRY_OPTIONS: Readonly<RetryOptions> = Object.freeze({
   maxDelayMs: 10_000,
   factor: 2,
   jitter: 0.5,
+  maxReconnects: 50,
 });
 
 /**
