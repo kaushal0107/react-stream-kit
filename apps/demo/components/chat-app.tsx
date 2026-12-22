@@ -13,7 +13,11 @@ import { ThemeToggle } from './theme-toggle';
 import { Thread } from './thread';
 
 type History = Record<string, Turn[]>;
-type Action = { type: 'archive'; conversationId: string; turn: Turn };
+interface Action {
+  type: 'archive';
+  conversationId: string;
+  turn: Turn;
+}
 
 function historyReducer(state: History, action: Action): History {
   return {

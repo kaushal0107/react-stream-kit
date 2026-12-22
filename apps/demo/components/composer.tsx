@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type SubmitEvent } from 'react';
 import { ArrowUpIcon, StopIcon } from './icons';
 
 interface ComposerProps {
@@ -32,7 +32,7 @@ export function Composer({ isActive, onSend, onStop }: ComposerProps) {
     };
   }, []);
 
-  const submit = (event?: FormEvent) => {
+  const submit = (event?: SubmitEvent) => {
     event?.preventDefault();
     const prompt = value.trim();
     if (!prompt) return;

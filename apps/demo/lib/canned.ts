@@ -42,7 +42,7 @@ function hash(text: string): number {
 /** Pick a response for a prompt. Same prompt, same answer. */
 export function responseFor(prompt: string): string {
   const normalized = prompt.trim().toLowerCase();
-  const keywordMatches: Array<[RegExp, number]> = [
+  const keywordMatches: [RegExp, number][] = [
     [/back.?pressure|batch|render/, 0],
     [/switch|remount|unmount|break/, 1],
     [/haiku|reconnect|poem/, 2],
