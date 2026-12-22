@@ -48,10 +48,6 @@ async function open(browser, options) {
   return { context, page };
 }
 
-async function setDark(page) {
-  await page.getByRole('button', { name: 'Switch to dark theme' }).click();
-}
-
 async function send(page, prompt) {
   const input = page.getByLabel('Message', { exact: true });
   await input.fill(prompt);
