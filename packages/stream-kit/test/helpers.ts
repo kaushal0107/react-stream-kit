@@ -2,7 +2,7 @@ import type { Scheduler } from '../src/core/scheduler';
 import type { SSEMessage, Transport, TransportContext } from '../src/core/types';
 
 type QueueItem =
-  { kind: 'message'; message: SSEMessage } | { kind: 'end' } | { kind: 'error'; error: unknown };
+  { kind: 'message'; message: SSEMessage } | { kind: 'end' } | { kind: 'error'; error: Error };
 
 /** One fake server connection that the test drives by hand. */
 export interface MockConnection {
@@ -15,7 +15,7 @@ export interface MockConnection {
   /** Server closes the connection (EOF). */
   end(): void;
   /** Connection fails (network drop). */
-  fail(error?: unknown): void;
+  fail(error?: Error): void;
 }
 
 export interface MockTransport {
@@ -115,7 +115,7 @@ export function createMockTransport(): MockTransport {
 
 /** A scheduler the test flushes explicitly, to observe batching. */
 export function createManualScheduler(): Scheduler & { flush(): void; readonly pending: number } {
-  let callbacks: Array<() => void> = [];
+  let callbacks: (() => void)[] = [];
   return {
     schedule(callback) {
       callbacks.push(callback);
@@ -141,7 +141,7 @@ export async function settle(times = 10): Promise<void> {
 
 /** Encode events in `text/event-stream` format. */
 export function encodeSSE(
-  events: Array<{ event?: string; data: string; id?: string; retry?: number }>,
+  events: { event?: string; data: string; id?: string; retry?: number }[],
 ): string {
   return events
     .map(({ event, data, id, retry }) => {
@@ -157,7 +157,7 @@ export function encodeSSE(
 
 /** A ReadableStream that emits the given chunks, optionally failing at the end. */
 export function streamOf(
-  chunks: Array<string | Uint8Array>,
+  chunks: (string | Uint8Array)[],
   failWith?: unknown,
 ): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();

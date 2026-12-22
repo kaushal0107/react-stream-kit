@@ -395,10 +395,10 @@ export class StreamManager {
     }
 
     for (;;) {
-      let progressed = false;
+      const progress = { made: false };
       try {
         const outcome = await this.connect(entry, run, () => {
-          progressed = true;
+          progress.made = true;
         });
         if (!this.isCurrent(entry, run)) return;
         if (outcome === 'done' || !this.requireDoneEvent) {
@@ -409,7 +409,7 @@ export class StreamManager {
       } catch (caught) {
         if (!this.isCurrent(entry, run)) return;
         const error = toStreamError(caught);
-        if (progressed) attempt = 0;
+        if (progress.made) attempt = 0;
         if (
           !this.retry ||
           !error.retryable ||
@@ -459,15 +459,18 @@ export class StreamManager {
     };
     run.controller.signal.addEventListener('abort', forwardAbort, { once: true });
 
-    let timedOut = false;
     let idleTimer: ReturnType<typeof setTimeout> | undefined;
     const armIdleTimer = () => {
       if (this.idleTimeoutMs <= 0) return;
       clearTimeout(idleTimer);
       idleTimer = setTimeout(() => {
-        timedOut = true;
-        connection.abort();
+        connection.abort(new StreamError('timeout', 'The stream stalled with no data'));
       }, this.idleTimeoutMs);
+    };
+    /** The timeout error, if the idle watchdog is what aborted the connection. */
+    const timeoutReason = (): StreamError | null => {
+      const reason: unknown = connection.signal.reason;
+      return reason instanceof StreamError ? reason : null;
     };
 
     // Racing every read against this promise means a transport that ignores
@@ -476,11 +479,7 @@ export class StreamManager {
       connection.signal.addEventListener(
         'abort',
         () => {
-          reject(
-            timedOut
-              ? new StreamError('timeout', 'The stream stalled with no data')
-              : createAbortError(),
-          );
+          reject(timeoutReason() ?? createAbortError());
         },
         { once: true },
       );
@@ -529,9 +528,8 @@ export class StreamManager {
         }
       }
     } catch (error) {
-      if (timedOut && isAbortError(error)) {
-        throw new StreamError('timeout', 'The stream stalled with no data');
-      }
+      const timeout = timeoutReason();
+      if (timeout && isAbortError(error)) throw timeout;
       throw error;
     } finally {
       clearTimeout(idleTimer);
@@ -644,14 +642,14 @@ export class StreamManager {
     entry.pendingTokens++;
     this.emitter.emit('token', { key: entry.key, text, id });
     if (entry.cancelFlush) return;
-    let flushed = false;
+    const flush = { done: false };
     const cancel = this.scheduler.schedule(() => {
-      flushed = true;
+      flush.done = true;
       entry.cancelFlush = null;
       this.commit(entry, {});
     });
     // A synchronous scheduler has already flushed; don't keep a stale handle.
-    if (!flushed) entry.cancelFlush = cancel;
+    if (!flush.done) entry.cancelFlush = cancel;
   }
 
   // ---------------------------------------------------------------------------

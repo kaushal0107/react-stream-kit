@@ -10,7 +10,7 @@ import { encodeSSE, settle, streamOf } from '../helpers';
  */
 function createServer(tokens: string[], { dropAfter }: { dropAfter?: number[] } = {}) {
   const drops = [...(dropAfter ?? [])];
-  const requests: Array<{ lastEventId: string | null }> = [];
+  const requests: { lastEventId: string | null }[] = [];
   const fetch = vi.fn<typeof globalThis.fetch>((_url, init) => {
     const lastEventId = new Headers(init?.headers).get('Last-Event-ID');
     requests.push({ lastEventId });

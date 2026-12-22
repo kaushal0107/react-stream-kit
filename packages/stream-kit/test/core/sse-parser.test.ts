@@ -41,7 +41,7 @@ describe('SSEParser', () => {
   it('buffers partial lines across arbitrary chunk boundaries', () => {
     const payload = 'id: 1\nevent: token\ndata: Hello\n\nid: 2\ndata: World\n\n';
     const parser = new SSEParser();
-    const out = [...payload].flatMap((char) => parser.feed(char));
+    const out = Array.from(payload, (char) => parser.feed(char)).flat();
     expect(out.map((m) => [m.id, m.data])).toEqual([
       ['1', 'Hello'],
       ['2', 'World'],

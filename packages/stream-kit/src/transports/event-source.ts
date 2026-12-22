@@ -45,9 +45,9 @@ export function createEventSourceTransport(options: EventSourceTransportOptions 
       const queue: SSEMessage[] = [];
       let waiting: {
         resolve: (result: IteratorResult<SSEMessage>) => void;
-        reject: (error: unknown) => void;
+        reject: (error: Error) => void;
       } | null = null;
-      let failure: unknown = null;
+      let failure: Error | null = null;
       let closed = false;
 
       const source = new Impl(url, { withCredentials: options.withCredentials ?? false });
@@ -70,7 +70,7 @@ export function createEventSourceTransport(options: EventSourceTransportOptions 
         signal.removeEventListener('abort', onAbort);
       };
 
-      const fail = (error: unknown) => {
+      const fail = (error: Error) => {
         if (closed) return;
         failure = error;
         close();
