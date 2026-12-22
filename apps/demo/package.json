@@ -10,7 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
-    "screenshots": "node scripts/capture-media.mjs"
+    "media": "node scripts/capture-media.mjs"
   },
   "dependencies": {
     "next": "^16.5.3",

@@ -6,3 +6,4 @@ pnpm-lock.yaml
 playwright-report
 test-results
 .changeset/*.md
+pnpm-workspace.yaml

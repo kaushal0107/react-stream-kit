@@ -10,8 +10,9 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "build": "pnpm -r --filter ./packages/* build && pnpm --filter demo build",
-    "dev": "pnpm --filter react-stream-kit build && pnpm --filter demo dev",
+    "build": "pnpm build:lib && pnpm --filter demo build",
+    "build:lib": "pnpm --filter react-stream-kit build",
+    "dev": "pnpm build:lib && pnpm --filter demo dev",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -19,10 +20,12 @@
     "test": "pnpm -r test",
     "test:coverage": "pnpm --filter react-stream-kit test:coverage",
     "e2e": "pnpm --filter demo e2e",
+    "media": "pnpm --filter demo media",
     "changeset": "changeset",
     "version-packages": "changeset version"
   },
   "devDependencies": {
+    "@changesets/cli": "^3.2.0",
     "@eslint/js": "^9.39.5",
     "@types/node": "^24.19.5",
     "eslint": "^9.39.5",
