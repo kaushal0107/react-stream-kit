@@ -1,0 +1,68 @@
+{
+  "name": "react-stream-kit",
+  "version": "0.1.0",
+  "description": "Resilient token streaming for React: keyed SSE/fetch streams that survive remounts, conversation switches and network drops.",
+  "keywords": [
+    "react",
+    "streaming",
+    "server-sent-events",
+    "sse",
+    "eventsource",
+    "fetch",
+    "nextjs",
+    "chat",
+    "real-time"
+  ],
+  "author": "Kaushal Mishra (https://github.com/kaushal0107)",
+  "license": "MIT",
+  "homepage": "https://github.com/kaushal0107/react-stream-kit#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kaushal0107/react-stream-kit.git",
+    "directory": "packages/stream-kit"
+  },
+  "bugs": "https://github.com/kaushal0107/react-stream-kit/issues",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "import": "./dist/react.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage"
+  },
+  "peerDependencies": {
+    "react": ">=18.2.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "jsdom": "^31.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsup": "^9.0.0",
+    "vitest": "^5.1.2"
+  }
+}
