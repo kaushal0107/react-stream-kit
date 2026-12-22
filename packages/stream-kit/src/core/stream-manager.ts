@@ -278,8 +278,9 @@ export class StreamManager {
   /** Abort everything and drop all state and listeners. */
   dispose(): void {
     for (const entry of this.entries.values()) {
+      const run = entry.run;
       this.cancelRun(entry);
-      entry.run?.resolve(entry.snapshot);
+      run?.resolve(entry.snapshot);
       entry.listeners.clear();
     }
     this.entries.clear();
@@ -642,10 +643,15 @@ export class StreamManager {
     entry.pendingText += text;
     entry.pendingTokens++;
     this.emitter.emit('token', { key: entry.key, text, id });
-    entry.cancelFlush ??= this.scheduler.schedule(() => {
+    if (entry.cancelFlush) return;
+    let flushed = false;
+    const cancel = this.scheduler.schedule(() => {
+      flushed = true;
       entry.cancelFlush = null;
       this.commit(entry, {});
     });
+    // A synchronous scheduler has already flushed; don't keep a stale handle.
+    if (!flushed) entry.cancelFlush = cancel;
   }
 
   // ---------------------------------------------------------------------------
